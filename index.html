@@ -39,7 +39,7 @@ a{color:inherit}
 .talk:hover{background:#000}
 .layer{position:absolute;inset:0;display:grid;place-items:center;padding:0 max(5vw,18px);pointer-events:none}
 .layer .big{font-size:clamp(44px,8.4vw,124px);text-align:center;max-width:min(7.2em,100%);width:fit-content;text-wrap:balance}
-.q .big{color:var(--es)}.a .big{color:#fff;white-space:nowrap}
+.layer .big{color:var(--es)}.layer .big.ask{color:#fff;white-space:nowrap}
 .rope{position:absolute;z-index:3;width:2px;background:var(--es);transform-origin:50% 0;left:0;top:0}
 .bob{position:absolute;left:50%;bottom:0;width:62px;height:66px;transform:translate(-50%,85%);background:var(--es);border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:900;font-stretch:125%;font-size:17px;box-shadow:0 18px 30px -12px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.12)}
 .bob::before{content:"";position:absolute;top:7px;width:8px;height:8px;border-radius:50%;border:2px solid var(--or)}
@@ -48,7 +48,7 @@ a{color:inherit}
 .foot b{font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:820px){.links{display:none}.talk{margin-left:auto}}
-@media(max-width:600px){.a .big{white-space:normal}.bob{width:52px;height:56px;font-size:15px}}
+@media(max-width:600px){.layer .big.ask{white-space:normal}.bob{width:52px;height:56px;font-size:15px}}
 </style>
 <header class="hero" id="top">
   <nav class="nav">
@@ -58,7 +58,7 @@ a{color:inherit}
   </nav>
   <h1 class="sr">Ankit Prakash — Senior Operations Analyst</h1>
   <div class="layer q" id="lq" aria-hidden="true"><p class="big" id="qtext">Need AI automation?</p></div>
-  <div class="layer a" id="la" aria-hidden="true"><p class="big" id="atext">Ask Ankit.</p></div>
+  <div class="layer a" id="la" aria-hidden="true"><p class="big" id="atext">Need leaner operations?</p></div>
   <div class="rope" id="rope"><div class="bob"><span>AP</span></div></div>
   <div class="foot"><b>Senior Operations Analyst</b> · Hyderabad, India<br>ankitp751@gmail.com</div>
 </header>
@@ -278,25 +278,32 @@ const skills=[
 ];
 document.getElementById("skl").innerHTML=skills.map(([h,c])=>`<div class="sk"><h3>${esc(h)}</h3><div class="chips">${c.map(x=>`<span>${esc(x)}</span>`).join("")}</div></div>`).join("");
 
-/* Pendulum wipe */
+/* Pendulum wipe: each swing reveals the next line — three questions, then the answer */
 const hero=document.querySelector(".hero"),rope=document.getElementById("rope"),lq=document.getElementById("lq"),la=document.getElementById("la"),qt=document.getElementById("qtext"),at=document.getElementById("atext");
-const qs=["Need AI automation?","Need leaner operations?","Need smarter workflows?","Need a team lead?"];
-let qi=0,W=0,H=0,Px=0,Py=0,L=0,A=.4,lastCyc=null;
+const seq=["Need AI automation?","Need leaner operations?","Need smarter workflows?","Ask Ankit."];
+const setT=(el,i)=>{const x=seq[i%seq.length];if(el.textContent!==x){el.textContent=x;el.classList.toggle("ask",x==="Ask Ankit.")}};
+let W=0,H=0,Px=0,Py=0,L=0,A=.4,lastK=-1,t0=null;
 const T=3600,reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function measure(){
   W=hero.clientWidth;H=hero.clientHeight;
-  const r1=qt.getBoundingClientRect(),r2=at.getBoundingClientRect(),hr=hero.getBoundingClientRect();
-  const half=Math.max(r1.width,r2.width)/2+30;
-  const cy=(r1.top+r1.bottom)/2-hr.top,bottom=Math.max(r1.bottom,r2.bottom)-hr.top;
+  const hr=hero.getBoundingClientRect(),keep=qt.textContent,keepC=qt.className;
+  let half=0,cy=0,bottom=0;
+  for(const x of seq){qt.textContent=x;qt.classList.toggle("ask",x==="Ask Ankit.");const r=qt.getBoundingClientRect();half=Math.max(half,r.width/2+30);cy=Math.max(cy,(r.top+r.bottom)/2-hr.top);bottom=Math.max(bottom,r.bottom-hr.top)}
+  qt.textContent=keep;qt.className=keepC;
   Px=W/2;Py=-Math.max(260,H*.45);L=bottom+40-Py;
   A=Math.asin(Math.min(.6,half/(cy-Py)))*1.1;
   rope.style.height=L+"px";rope.style.left=(Px-1)+"px";rope.style.top=Py+"px";
 }
 function frame(t){
-  const ph=t/T,th=reduce?A:A*Math.sin(ph*2*Math.PI);
-  const cyc=Math.floor(ph-.25);
-  if(!reduce&&lastCyc!==null&&cyc!==lastCyc){qi=(qi+1)%qs.length;qt.textContent=qs[qi]}
-  lastCyc=cyc;
+  if(t0===null)t0=t;
+  const ph=(t-t0)/T;
+  /* start at the left extreme; each half-swing k goes from seq[k] to seq[k+1] */
+  const th=reduce?A:-A*Math.cos(ph*2*Math.PI);
+  const k=reduce?2:Math.floor(ph*2);
+  if(k!==lastK){
+    lastK=k;
+    if(k%2===0){setT(qt,k);setT(at,k+1)}else{setT(at,k);setT(qt,k+1)}
+  }
   rope.style.transform=`rotate(${-th}rad)`;
   const tn=Math.tan(th),x0=Px+(0-Py)*tn,x1=Px+(H-Py)*tn;
   la.style.clipPath=`polygon(-10px -10px,${x0}px -10px,${x1}px ${H+10}px,-10px ${H+10}px)`;
